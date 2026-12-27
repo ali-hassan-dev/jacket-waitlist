@@ -15,6 +15,9 @@ export class FakeStripe implements StripeGateway {
   refunds = new Set<string>();
   refundCalls = 0;
   down = false;
+  /** When each session was last asked to be paid and to be shut, to see how close the race was. */
+  triedToPay = new Map<string, number>();
+  triedToExpire = new Map<string, number>();
 
   constructor(private maxDelayMs = 4) {}
 
@@ -41,6 +44,7 @@ export class FakeStripe implements StripeGateway {
   async expireSession(id: string) {
     await this.network();
     const session = this.find(id);
+    this.triedToExpire.set(id, performance.now());
     if (session.status !== "open") throw new Error(`Stripe: session is ${session.status}, it cannot be expired`);
     session.status = "expired";
     await this.network();
@@ -62,6 +66,7 @@ export class FakeStripe implements StripeGateway {
   async pay(id: string): Promise<Session | null> {
     await wait(Math.random() * this.maxDelayMs);
     const session = this.find(id);
+    this.triedToPay.set(id, performance.now());
     if (session.status !== "open") return null;
     session.status = "complete";
     session.payment_status = "paid";
