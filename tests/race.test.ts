@@ -24,13 +24,14 @@ async function buy(stripe: FakeStripe, offer: OfferRow, delayMs: number) {
   await repeat(2, () => recordPayment(db, stripe, session, event));
 }
 
-/** 9 people, 3 jackets. Everybody tries to pay around the moment their time runs out. */
-async function playRound(moveOn: MoveOn) {
+/**
+ * 9 people, 3 jackets. Everybody tries to pay around the moment their time runs out.
+ * "aim" is how long ending a hold takes on this computer right now. All rounds share and update it, so
+ * the race is as close on a busy CI machine as on a fast laptop.
+ */
+async function playRound(moveOn: MoveOn, aim: { windowMs: number }) {
   const stripe = new FakeStripe();
   const dropId = await openDrop(stripe, 9);
-  // How long ending a hold takes on this computer. Payments are aimed at that window, so the
-  // race is as close on a slow CI machine as on a fast laptop.
-  let windowMs = 60;
   let failedChecks = 0;
   for (;;) {
     const open = (await offersOf(dropId)).filter((o) => o.status === "open");
@@ -39,9 +40,9 @@ async function playRound(moveOn: MoveOn) {
       const start = performance.now();
       await Promise.all(open.map((o) => endHold(o.id)));
       failedChecks += (await moveOn(stripe, dropId)).failed;
-      windowMs = performance.now() - start;
+      aim.windowMs = performance.now() - start;
     };
-    await Promise.all([endAll(), ...open.map((o) => buy(stripe, o, Math.random() * 1.5 * windowMs))]);
+    await Promise.all([endAll(), ...open.map((o) => buy(stripe, o, Math.random() * 1.5 * aim.windowMs))]);
   }
   const offers = await offersOf(dropId);
   const paid = offers.filter((o) => o.status === "paid");
@@ -63,9 +64,10 @@ async function playRound(moveOn: MoveOn) {
 
 async function playRounds(rounds: number, moveOn: MoveOn) {
   const results: Awaited<ReturnType<typeof playRound>>[] = [];
+  const aim = { windowMs: 60 };
   let left = rounds;
   await repeat(10, async () => {
-    while (left-- > 0) results.push(await playRound(moveOn));
+    while (left-- > 0) results.push(await playRound(moveOn, aim));
   });
   const sum = (pick: (r: (typeof results)[number]) => number) => results.reduce((total, r) => total + pick(r), 0);
   return {
