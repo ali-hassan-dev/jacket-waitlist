@@ -39,3 +39,12 @@ would have done with real money, how it was caught, and the commit that fixed it
 - **With real money:** nothing. The page's clock only decides what is shown. Stripe decides who gets the jacket.
 - **How it was caught:** the test failed once while I was checking mistake 3.
 - **Fix:** the test now ends the hold one second in the past. Commit `6f0a0d4`.
+
+## 5. The resend button could pick a message from another sale
+
+- **What I wrote:** "Send Stripe's last message 20 more times" took the newest sale message in the whole
+  database, not one from the sale on screen.
+- **With real money:** no wrong charge, because a repeated message never sells anything. But the proof on the
+  screen could have been about another sale.
+- **How it was caught:** a new test for the button failed when other tests ran beside it.
+- **Fix:** the button looks only at sessions paid in this sale. Commit `e1cecf7`.
