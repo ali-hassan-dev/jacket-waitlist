@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jacket-waitlist",
+  "main": "src/server/worker.ts",
+  "compatibility_date": "2026-12-17",
+  // The React app is static. Only /api runs code.
+  "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  // Every minute: end the holds that are due and look for payments whose message never arrived.
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true }
+}

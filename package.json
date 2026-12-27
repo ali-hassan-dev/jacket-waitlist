@@ -9,6 +9,10 @@
   },
   "scripts": {
     "db": "supabase start",
+    "env": "node scripts/setup-env.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "deploy": "vite build && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && node scripts/check-dashes.mjs",
     "test": "vitest run"
@@ -21,8 +25,7 @@
     "stripe": "23.4.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.2.3",
-    "@cloudflare/workers-types": "5.20261223.1",
+    "@cloudflare/vite-plugin": "1.72.4",
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
