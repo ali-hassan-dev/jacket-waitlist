@@ -4,9 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
-  "engines": { "node": ">=26" },
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
+    "db": "supabase start",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint . && node scripts/check-dashes.mjs",
     "test": "vitest run"
   },
   "dependencies": {

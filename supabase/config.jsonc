@@ -1,0 +1,20 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "jacket-waitlist",
+  // Only the database and its API run. The ports are moved so other local projects can stay up.
+  "api": {
+    "enabled": true,
+    "port": 55321,
+    "schemas": ["public"],
+    // Same as the cloud default: nothing is reachable until a migration grants it.
+    "auto_expose_new_tables": false
+  },
+  "db": { "port": 55322, "shadow_port": 55320, "major_version": 17, "seed": { "enabled": false } },
+  "auth": { "enabled": false },
+  "realtime": { "enabled": false },
+  "storage": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}
