@@ -21,3 +21,4 @@ The five lines from 19:41 to 20:11 were written at 20:12, with the times from gi
 | 2026-12-27 20:03 | Migrations applied to the cloud database, test webhook made, secrets set, Worker deployed. |
 | 2026-12-27 20:10 | Whole flow with real Stripe in test mode, on the local app: 3 people paid, 1 hold ended without paying and the next person got the link. Stripe's records: 3 payments, 0 refunds. The last sale's message was cut off on purpose and the app still found the payment. |
 | 2026-12-27 20:11 | Live: the minute check runs, a real Stripe message is accepted, a forged one is refused. The shop's view on the live site is not tried yet, because it needs Ali's login. |
+| 2026-12-27 20:15 | A fresh clone works from the README alone: 41 of 41 tests, types, lint, and real Stripe links. The build is done. Next: Ali's own checks and reading. |

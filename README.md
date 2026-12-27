@@ -59,7 +59,8 @@ A second AI, told only to break the app, found five of them.
 
 ## How long it took
 
-HOW_LONG
+1 hour 46 minutes: from 18:29 to 20:15 Pakistan time on 27 December 2026. This includes waiting for logins and keys.
+Every step is in the [build log](docs/build-log.md).
 
 ## Run it
 
