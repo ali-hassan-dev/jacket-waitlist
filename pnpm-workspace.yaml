@@ -1,0 +1,9 @@
+# pnpm runs install scripts only for the packages listed here as true.
+allowBuilds:
+  supabase: true
+  workerd: true
+  esbuild: true
+  sharp: false
+
+# Never install a package version that is less than a day old.
+minimumReleaseAge: 1440
