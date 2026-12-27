@@ -27,7 +27,7 @@ export function ShopPage() {
     <button className={kind} disabled={busy !== ""} onClick={() => act(key, path)}>{busy === key ? working : label}</button>
   );
   const { drop, people, counts } = data;
-  const messages = people.flatMap((p) => (p.offers?.messages ? [{ ...p.offers.messages, to: p.email }] : []));
+  const messages = people.flatMap((p) => (p.offer?.messages ? [{ ...p.offer.messages, to: p.email }] : []));
 
   return (
     <main className="shop">
@@ -65,7 +65,7 @@ export function ShopPage() {
               <span className="position">{p.position}</span>
               <span>{p.name}<small>{p.email}</small></span>
               <span className={`status ${p.status}`}>{describe(p)}</span>
-              {p.offers?.messages && <a href={p.offers.messages.link} target="_blank" rel="noreferrer">Private link</a>}
+              {p.offer?.messages && <a href={p.offer.messages.link} target="_blank" rel="noreferrer">Private link</a>}
             </li>
           ))}
         </ol>
@@ -85,16 +85,16 @@ export function ShopPage() {
 }
 
 function describe(person: Person) {
-  if (person.offers?.alert) return `Look at this: ${person.offers.alert}`;
+  if (person.offer?.alert) return `Look at this: ${person.offer.alert}`;
   if (person.status === "purchased") return "Paid";
   if (person.status === "missed") return "Time ran out";
   if (person.status === "waiting") return "Waiting";
-  return { preparing: "Making the link", open: "Has a link", closing: "Checking with Stripe" }[person.offers?.status as string] ?? "";
+  return { preparing: "Making the link", open: "Has a link", closing: "Checking with Stripe" }[person.offer?.status as string] ?? "";
 }
 
 function Jacket({ no, data, clockGap, busy, act }: { no: number; data: ShopState; clockGap: number; busy: string; act: Act }) {
-  const person = data.people.find((p) => p.offers && p.offers.units.unit_no === no && p.offers.status !== "expired");
-  const offer = person?.offers;
+  const person = data.people.find((p) => p.offer && p.offer.units.unit_no === no && p.offer.status !== "expired");
+  const offer = person?.offer;
   const secondsLeft = useSecondsLeft(offer?.hold_until ?? null, clockGap);
   const isBack = data.drop?.units.some((unit) => unit.unit_no === no);
   const key = `end-${no}`;

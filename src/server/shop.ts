@@ -27,7 +27,7 @@ export interface Person {
   name: string;
   email: string;
   status: "waiting" | "offered" | "purchased" | "missed";
-  offers: Offer | null; // one offer per person, ever
+  offer: Offer | null; // one offer per person, ever
 }
 export interface Drop {
   id: string;
@@ -59,8 +59,8 @@ export const currentDrop = (db: SupabaseClient) =>
 export async function shopState(db: SupabaseClient, drop: Drop | null): Promise<ShopState> {
   const now = new Date().toISOString();
   if (!drop) return { now, drop, people: [], counts: { sold: 0, charged: 0, received: 0, used: 0 } };
-  const [people, events] = await Promise.all([
-    read<Person[]>(
+  const [rows, events] = await Promise.all([
+    read<(Omit<Person, "offer"> & { offers: Offer[] })[]>(
       db
         .from("waitlist")
         .select("id, position, name, email, status, offers(id, status, hold_until, alert, units(unit_no), messages(link, body, created_at))")
@@ -71,7 +71,9 @@ export async function shopState(db: SupabaseClient, drop: Drop | null): Promise<
       db.from("stripe_events").select("outcome, times_received").gte("received_at", drop.created_at),
     ),
   ]);
-  const offers = people.flatMap((person) => person.offers ?? []);
+  // The database sends a list, but there is only one offer per person, ever.
+  const people = rows.map(({ offers, ...person }) => ({ ...person, offer: offers[0] ?? null }));
+  const offers = people.flatMap((person) => person.offer ?? []);
   return {
     now,
     drop,

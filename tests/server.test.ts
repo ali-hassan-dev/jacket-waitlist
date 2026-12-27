@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { expect, test } from "vitest";
 import { createApp, type Deps } from "../src/server/app.ts";
 import { call, check } from "../src/server/settle.ts";
+import { shopState, startOver, replay, type Drop } from "../src/server/shop.ts";
 import { createStripe, sessionParams } from "../src/server/stripe-client.ts";
 import type { LinkRequest, Session } from "../src/server/stripe-gateway.ts";
 import { FakeStripe } from "./fake-stripe.ts";
@@ -32,7 +33,7 @@ async function send(d: Deps, event: { id: string; type: string; session: Partial
 const eventRow = async (id: string) =>
   (await sql<{ outcome: string; times_received: number }>("select outcome, times_received from stripe_events where id = $1", [id]))[0];
 const pay = async (stripe: FakeStripe, sessionId: string) => (await stripe.pay(sessionId))!;
-const makeDue = (dropId: string) => sql("update offers set hold_until = clock_timestamp() where drop_id = $1 and status = 'open'", [dropId]);
+const makeDue = (dropId: string) => sql("update offers set hold_until = clock_timestamp() - interval '1 second' where drop_id = $1 and status = 'open'", [dropId]);
 
 test("9. Stripe is down when a hold ends: the jacket is not given away, and it moves on when Stripe is back", async () => {
   const stripe = new FakeStripe();
@@ -208,6 +209,52 @@ test("the shop's view needs the password", async () => {
   expect(cookie).not.toContain("test password");
   expect((await app.request("/api/admin/state", { headers: { cookie: cookie.split(";")[0]! } })).status).toBe(200);
   expect((await app.request("/api/admin/state", { headers: { cookie: "shop=yes.forged" } })).status).toBe(401);
+});
+
+const dropRow = async (id: string) => (await db.from("drops").select("*, units(unit_no)").eq("id", id).single()).data as Drop;
+
+test("the shop's view shows who holds each jacket, and counts only real sales", async () => {
+  const stripe = new FakeStripe();
+  const dropId = await openDrop(stripe, 5);
+  const session = await pay(stripe, (await offerAt(dropId, 1)).stripe_session_id);
+  await send(deps(stripe), { ...completed(session), session });
+  await endHold((await offerAt(dropId, 2)).id);
+  await check(db, stripe, dropId);
+
+  const { people, counts, drop } = await shopState(db, await dropRow(dropId));
+  expect(drop?.units).toHaveLength(3);
+  expect(people.map((p) => [p.position, p.status, p.offer?.units.unit_no, p.offer?.status])).toEqual([
+    [1, "purchased", 1, "paid"],
+    [2, "missed", 2, "expired"],
+    [3, "offered", 3, "open"],
+    [4, "offered", 2, "open"],
+    [5, "waiting", undefined, undefined],
+  ]);
+  expect(people[0]?.offer?.messages?.link).toMatch(/\/claim\/[0-9a-f]{64}$/);
+  expect(counts).toMatchObject({ sold: 1, charged: 1 });
+});
+
+test("starting over waits until Stripe has shut every old link", async () => {
+  const stripe = new FakeStripe();
+  const dropId = await openDrop(stripe);
+  stripe.down = true;
+  expect(await startOver(deps(stripe), dropId)).toBeNull();
+  stripe.down = false;
+  const next = await startOver(deps(stripe), dropId);
+  expect([...stripe.sessions.values()].map((s) => s.status)).toEqual(["expired", "expired", "expired"]);
+  const people = await sql("select 1 from waitlist where drop_id = $1", [next]);
+  expect(people).toHaveLength(50);
+});
+
+test("sending the last message 20 more times goes through the real webhook and sells nothing more", async () => {
+  const stripe = new FakeStripe();
+  const dropId = await openDrop(stripe);
+  const session = await pay(stripe, (await offerAt(dropId, 1)).stripe_session_id);
+  const since = new Date(Date.now() - 1000).toISOString();
+  await send(deps(stripe), { ...completed(session), session });
+  const result = await replay(deps(stripe), since, (body, signature) => post(deps(stripe), body, signature));
+  expect(result).toMatchObject({ accepted: 20, sold: 1 });
+  expect((await offersOf(dropId)).filter((o) => o.status === "paid")).toHaveLength(1);
 });
 
 test("16. a live Stripe key: the app refuses to start", () => {
