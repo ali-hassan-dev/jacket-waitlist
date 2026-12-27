@@ -1,0 +1,85 @@
+:root {
+  --ink: #17191c;
+  --quiet: #5b626a;
+  --rule: #d5d9dd;
+  --paper: #ffffff;
+  --floor: #eef0f2;
+  --accent: #14693f;
+  --bad: #a3231c;
+  color-scheme: light;
+  font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background: var(--floor);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 1.125rem; }
+a { color: var(--accent); }
+.quiet, small { color: var(--quiet); }
+.error { color: var(--bad); }
+
+button {
+  font: inherit; font-weight: 600; min-height: 44px; padding: 0.5rem 1rem; cursor: pointer;
+  color: var(--ink); background: var(--paper); border: 1px solid #8d959d; border-radius: 6px;
+}
+button:hover:not(:disabled) { border-color: var(--ink); }
+button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+button.primary:hover:not(:disabled) { background: #0e5030; }
+button:disabled { cursor: progress; opacity: 0.6; }
+.wide { width: 100%; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* The swing tag that hangs on a jacket: cut corners and a punched hole. */
+.tag {
+  --cut: 22px;
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem;
+  padding: 3.25rem 1.5rem 1.5rem; background: var(--paper);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut));
+}
+.tag::before {
+  content: ""; position: absolute; top: 1.1rem; left: calc(50% - 9px);
+  width: 18px; height: 18px; border-radius: 50%; background: var(--floor); box-shadow: inset 0 0 0 1px #aab1b8;
+}
+.countdown { font-size: 3rem; font-weight: 650; line-height: 1.1; min-height: 1.1em; font-variant-numeric: tabular-nums; }
+.price { font-size: 1.25rem; font-weight: 600; }
+
+.shop { max-width: 1040px; margin: 0 auto; padding: 2rem 1.25rem 4rem; display: grid; gap: 1.5rem; }
+.shop header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.notice { min-height: 1.5rem; font-weight: 600; }
+.tags { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.tags .tag { min-height: 270px; }
+.tags .tag button { margin-top: auto; }
+.holder { font-size: 1.25rem; font-weight: 600; }
+.tag.sold { color: #fff; background: var(--accent); }
+.tag.sold .quiet { color: #dcefe4; }
+.counts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; padding: 1rem 0; border-block: 1px solid var(--rule); }
+.counts button { margin-left: auto; }
+.counts strong { font-variant-numeric: tabular-nums; }
+
+.line, .messages { list-style: none; margin: 0.75rem 0 0; padding: 0; background: var(--paper); }
+.line li {
+  display: grid; grid-template-columns: 2.5rem minmax(0, 1.4fr) minmax(0, 1fr) 6.5rem; gap: 0.75rem; align-items: center;
+  padding: 0.6rem 1rem; border-bottom: 1px solid var(--rule);
+}
+.line small { display: block; overflow-wrap: anywhere; }
+.position { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.status { color: var(--quiet); }
+.status.offered { color: var(--ink); font-weight: 600; }
+.status.purchased { color: var(--accent); font-weight: 600; }
+.messages li { padding: 0.75rem 1rem; border-bottom: 1px solid var(--rule); }
+.messages code { display: block; overflow-wrap: anywhere; color: var(--quiet); font-size: 0.8125rem; }
+
+.claim { min-height: 100dvh; display: grid; place-items: center; padding: 1.25rem; }
+.claim .tag { width: min(100%, 420px); gap: 0.75rem; }
+input { font: inherit; width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; border: 1px solid #8d959d; border-radius: 6px; }
+
+@media (max-width: 720px) {
+  .tags { grid-template-columns: 1fr; }
+  .tags .tag { min-height: 0; }
+  .counts button { margin-left: 0; }
+  .line li { grid-template-columns: 2rem 1fr auto; }
+  .line li a { grid-column: 2 / -1; }
+}
