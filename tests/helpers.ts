@@ -19,10 +19,13 @@ export const PRICE = 12_000;
 export const repeat = <T>(times: number, run: (i: number) => Promise<T>) =>
   Promise.all(Array.from({ length: times }, (_, i) => run(i)));
 
-/** Every test gets its own drop and its own line, so tests can run side by side. */
-export const newDrop = (people = 50) =>
+/** Every test gets its own shop and its own line, so tests can run side by side. */
+export const newShop = () => `${process.env.TEST_SHOP} ${randomUUID()}`;
+export const shopOf = async (dropId: string) => (await sql<{ shop: string }>("select shop from drops where id = $1", [dropId]))[0]!.shop;
+export const newDrop = (people = 50, shop = newShop()) =>
   call<string>(db, "start_drop", {
-    p_name: process.env.TEST_DROP_NAME,
+    p_shop: shop,
+    p_name: "Test jacket",
     p_price_cents: PRICE,
     p_currency: "usd",
     p_people: Array.from({ length: people }, (_, i) => ({

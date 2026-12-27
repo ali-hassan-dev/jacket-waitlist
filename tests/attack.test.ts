@@ -7,16 +7,13 @@ import { replay, startOver } from "../src/server/shop.ts";
 import { createStripe } from "../src/server/stripe-client.ts";
 import type { LinkRequest, Session } from "../src/server/stripe-gateway.ts";
 import { FakeStripe } from "./fake-stripe.ts";
-import { completed, db, offerAt, offersOf, openDrop, sql } from "./helpers.ts";
+import { completed, db, newDrop, newShop, offerAt, offersOf, openDrop, repeat, shopOf, sql } from "./helpers.ts";
 
 const sdk = createStripe("sk_test_not_a_real_key");
 const deps = (stripe: FakeStripe): Deps => ({
   db, stripe, sdk, webhookSecret: "whsec_only_for_tests", adminPassword: "test password", siteUrl: "http://localhost",
 });
 const tokenOf = async (offerId: string) => (await sql<{ token: string }>("select token from offers where id = $1", [offerId]))[0]!.token;
-
-/** "Start over" gives its sale the real name. This gives it the name of this test run, so tests/clean-up.ts takes it away. */
-const markAsTest = (dropId: string | null) => sql("update drops set name = $1 where id = $2", [process.env.TEST_DROP_NAME, dropId]);
 
 /** Delivers the message about a paid session the way Stripe does: signed, over the real route. */
 async function deliverPaid(d: Deps, session: Session) {
@@ -27,27 +24,30 @@ async function deliverPaid(d: Deps, session: Session) {
   return { id, status: response.status };
 }
 
-// The very first "Start over" (no sale exists yet) reads "no drop" and then calls start_drop. If that second
-// call hangs, the owner reloads and clicks again. Nothing ties two first drops together, so both stay open.
+// The first "Start over" click reads "no sale yet", and then its database call hangs. The owner reloads,
+// clicks again and brings the jackets back. Then the first click's call lands.
 test("A. two first 'Start over' clicks, one of them slow: more than 3 jackets are on sale and sold", async () => {
   const stripe = new FakeStripe();
-  const d = deps(stripe);
+  const shop = newShop();
   const restock = async (dropId: string) => {
     await call(db, "restock", { p_drop_id: dropId });
     await check(db, stripe, dropId);
   };
-  // Both clicks read "no drop" before either one made a drop, so both arrive here with null.
-  const fastClick = (await startOver(d, null))!;
-  await markAsTest(fastClick);
+  const fastClick = (await startOver(deps(stripe), shop))!;
   await restock(fastClick);
-  const slowClick = await startOver(d, null).catch(() => null); // its database call lands only now
-  await markAsTest(slowClick);
-  if (slowClick && slowClick !== fastClick) await restock(slowClick); // the page shows an empty sale, so the owner clicks again
+  const slowClick = await newDrop(50, shop); // it lands now, and it still thinks there is no sale
+  if (slowClick !== fastClick) await restock(slowClick);
 
-  const drops = [...new Set([fastClick, slowClick ?? fastClick])];
+  const drops = [...new Set([fastClick, slowClick])];
   for (const dropId of drops) for (const offer of await offersOf(dropId)) await stripe.pay(offer.stripe_session_id);
   for (const dropId of drops) await check(db, stripe, dropId);
   expect(stripe.charges.length, "people charged for 3 jackets").toBeLessThanOrEqual(3);
+});
+
+test("A. ten first clicks at the same moment make one open sale", async () => {
+  const shop = newShop();
+  await repeat(10, () => newDrop(50, shop));
+  expect(await sql("select 1 from drops where shop = $1 and closed_at is null", [shop])).toHaveLength(1);
 });
 
 // Stripe answers 404 "No such checkout.session" for good when the key now belongs to another account or
@@ -60,8 +60,8 @@ test("B. Stripe does not know a session any more: the shop gets a way out", asyn
      where drop_id = $1`, [dropId]);
   for (let minute = 0; minute < 5; minute++) await check(db, otherAccount, dropId);
   const alerts = (await offersOf(dropId)).filter((offer) => offer.alert).length;
-  const newDrop = await startOver(deps(otherAccount), dropId);
-  expect({ canStartOver: newDrop !== null, alerts }, "3 days later: no alert, and 'Start over' is refused for ever")
+  const next = await startOver(deps(otherAccount), await shopOf(dropId));
+  expect({ canStartOver: next !== null, alerts }, "3 days later: no alert, and 'Start over' is refused for ever")
     .not.toEqual({ canStartOver: false, alerts: 0 });
 });
 
@@ -77,7 +77,7 @@ test("C. one mistyped email in the line: its jacket still reaches the next perso
   }
   const stripe = new ChecksEmails();
   const dropId = await call<string>(db, "start_drop", {
-    p_name: process.env.TEST_DROP_NAME, p_price_cents: 12_000, p_currency: "usd",
+    p_shop: newShop(), p_name: "Test jacket", p_price_cents: 12_000, p_currency: "usd",
     p_people: ["maya.haddad@", "omar@example.com", "lena@example.com", "tariq@example.com"].map((email, i) => ({ name: `Person ${i + 1}`, email })),
   });
   await call(db, "restock", { p_drop_id: dropId });

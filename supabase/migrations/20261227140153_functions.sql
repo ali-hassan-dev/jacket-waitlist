@@ -44,33 +44,32 @@ begin
   end loop;
 end $$;
 
--- "Start over": makes a new drop with a new line of people. The old one must have no payable link left.
+-- "Start over": makes a new drop with a new line of people. If the shop already has an open drop, for
+-- example because the button was clicked twice, it returns that one and changes nothing.
 create function public.start_drop(
-  p_name text, p_price_cents integer, p_currency text, p_people jsonb, p_previous_drop_id uuid default null
+  p_name text, p_price_cents integer, p_currency text, p_people jsonb, p_shop text default 'main'
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   v_drop_id uuid;
 begin
-  if p_previous_drop_id is not null then
-    -- An old drop that is still open could bring back 3 more jackets of its own.
-    perform 1 from public.drops where id = p_previous_drop_id and closed_at is not null for update;
-    if not found then raise exception 'close the old drop first'; end if;
-    -- Clicked twice: return the drop the first click made.
-    select id into v_drop_id from public.drops where previous_drop_id = p_previous_drop_id;
-    if found then return v_drop_id; end if;
-    -- An offer with an alert was paid with a wrong amount, so its link is already used up.
-    if exists (
-      select 1 from public.offers
-      where drop_id = p_previous_drop_id and status in ('preparing', 'open', 'closing') and alert is null
-    ) then
-      raise exception 'the old drop still has a live link';
-    end if;
+  -- An offer with an alert cannot be paid any more, so it does not block a new start.
+  if exists (
+    select 1 from public.offers o join public.drops d on d.id = o.drop_id
+    where d.shop = p_shop and d.closed_at is not null
+      and o.status in ('preparing', 'open', 'closing') and o.alert is null
+  ) then
+    raise exception 'the old drop still has a live link';
   end if;
 
-  insert into public.drops (name, price_cents, currency, previous_drop_id)
-  values (p_name, p_price_cents, p_currency, p_previous_drop_id)
+  insert into public.drops (shop, name, price_cents, currency)
+  values (p_shop, p_name, p_price_cents, p_currency)
+  on conflict (shop) where closed_at is null do nothing
   returning id into v_drop_id;
+  if not found then
+    select id into v_drop_id from public.drops where shop = p_shop and closed_at is null;
+    return v_drop_id;
+  end if;
 
   insert into public.waitlist (drop_id, position, name, email)
   select v_drop_id, line.position, line.person ->> 'name', line.person ->> 'email'
@@ -286,7 +285,7 @@ $$;
 -- Postgres lets everybody call a new function, so take that away first. Then name what the server needs.
 revoke execute on all functions in schema public from public, anon, authenticated, service_role;
 grant execute on function
-  public.start_drop(text, integer, text, jsonb, uuid),
+  public.start_drop(text, integer, text, jsonb, text),
   public.restock(uuid),
   public.take_link_requests(uuid),
   public.save_link(uuid, integer, text, text, text),

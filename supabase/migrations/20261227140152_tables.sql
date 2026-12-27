@@ -4,13 +4,16 @@
 -- One sale of jackets. "Start over" closes the old drop and makes a new one. Old rows are never deleted.
 create table public.drops (
   id uuid primary key default gen_random_uuid(),
+  shop text not null default 'main',
   name text not null,
   price_cents integer not null check (price_cents > 0),
   currency text not null check (currency ~ '^[a-z]{3}$'),
-  previous_drop_id uuid unique references public.drops (id),
   closed_at timestamptz,
   created_at timestamptz not null default clock_timestamp()
 );
+
+-- A shop can never have two open sales, whatever is clicked twice or arrives late. Two sales would be 6 jackets.
+create unique index one_open_drop_per_shop on public.drops (shop) where closed_at is null;
 
 -- One row per real jacket. unit_no can only be 1, 2 or 3, so a 4th jacket cannot exist.
 create table public.units (

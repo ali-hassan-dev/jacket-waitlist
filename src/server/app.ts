@@ -126,8 +126,7 @@ export function createApp<Env extends object>(makeDeps: (env: Env) => Deps) {
     return failed ? c.json({ error: STRIPE_DOWN }, 503) : c.json({ message: "The time is up. We asked Stripe, and it decided." });
   });
   app.post("/api/admin/start-over", async (c) => {
-    const drop = await currentDrop(c.var.deps.db);
-    if (await startOver(c.var.deps, drop?.id ?? null)) return c.json({ message: "50 new people are in line." });
+    if (await startOver(c.var.deps)) return c.json({ message: "50 new people are in line." });
     return c.json({ error: "Stripe has not confirmed that the old links are dead, so we did not start over. Try again in a minute." }, 503);
   });
   app.post("/api/admin/replay", async (c) => {

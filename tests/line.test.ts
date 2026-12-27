@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { call, check } from "../src/server/settle.ts";
 import { FakeStripe } from "./fake-stripe.ts";
-import { db, endHold, newDrop, offerAt, offersOf, openDrop, repeat, sql } from "./helpers.ts";
+import { db, endHold, newDrop, offerAt, offersOf, openDrop, repeat, shopOf, sql } from "./helpers.ts";
 
 test("1. 50 waiting, 3 come back: exactly positions 1, 2 and 3 get links", async () => {
   const dropId = await openDrop(new FakeStripe());
@@ -92,7 +92,9 @@ test("a link that arrives too late to give a full 30 minutes is refused, and a n
 test("starting over: a closed drop hands out no more jackets, and its rows are kept", async () => {
   const stripe = new FakeStripe();
   const dropId = await openDrop(stripe);
-  const next = { p_name: "Next", p_price_cents: 100, p_currency: "usd", p_people: [], p_previous_drop_id: dropId };
+  const next = { p_name: "Next", p_price_cents: 100, p_currency: "usd", p_people: [], p_shop: await shopOf(dropId) };
+  expect(await call(db, "start_drop", next), "still open, so there is no second sale").toBe(dropId);
+
   await call(db, "close_drop", { p_drop_id: dropId });
   await expect(call(db, "start_drop", next)).rejects.toThrow(/still has a live link/);
 
@@ -105,15 +107,7 @@ test("starting over: a closed drop hands out no more jackets, and its rows are k
   expect([...stripe.sessions.values()].map((s) => s.status)).toEqual(["expired", "expired", "expired"]);
   const ids = await repeat(5, () => call<string>(db, "start_drop", next));
   expect(new Set(ids).size).toBe(1);
+  expect(ids[0]).not.toBe(dropId);
+  // An old browser tab cannot bring 3 more jackets back in the old drop.
   await expect(call(db, "restock", { p_drop_id: dropId })).rejects.toThrow(/closed/);
-});
-
-test("after starting over, an old browser tab cannot bring 3 more jackets back in the old drop", async () => {
-  const oldDrop = await newDrop(5);
-  const next = { p_name: "Next", p_price_cents: 100, p_currency: "usd", p_people: [], p_previous_drop_id: oldDrop };
-  await expect(call(db, "start_drop", next)).rejects.toThrow(/close the old drop first/);
-  await call(db, "close_drop", { p_drop_id: oldDrop });
-  await call(db, "start_drop", next);
-  await expect(call(db, "restock", { p_drop_id: oldDrop })).rejects.toThrow(/closed/);
-  expect(await offersOf(oldDrop)).toEqual([]);
 });

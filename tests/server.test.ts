@@ -7,7 +7,7 @@ import { shopState, startOver, replay, type Drop } from "../src/server/shop.ts";
 import { createStripe, sessionParams } from "../src/server/stripe-client.ts";
 import type { LinkRequest, Session } from "../src/server/stripe-gateway.ts";
 import { FakeStripe } from "./fake-stripe.ts";
-import { completed, db, endHold, newDrop, offerAt, offersOf, openDrop, sql } from "./helpers.ts";
+import { completed, db, endHold, newDrop, offerAt, offersOf, openDrop, shopOf, sql } from "./helpers.ts";
 
 // The real Stripe library signs and checks the messages. No request leaves this computer.
 const sdk = createStripe("sk_test_not_a_real_key");
@@ -238,9 +238,10 @@ test("starting over waits until Stripe has shut every old link", async () => {
   const stripe = new FakeStripe();
   const dropId = await openDrop(stripe);
   stripe.down = true;
-  expect(await startOver(deps(stripe), dropId)).toBeNull();
+  const shop = await shopOf(dropId);
+  expect(await startOver(deps(stripe), shop)).toBeNull();
   stripe.down = false;
-  const next = await startOver(deps(stripe), dropId);
+  const next = await startOver(deps(stripe), shop);
   expect([...stripe.sessions.values()].map((s) => s.status)).toEqual(["expired", "expired", "expired"]);
   const people = await sql("select 1 from waitlist where drop_id = $1", [next]);
   expect(people).toHaveLength(50);

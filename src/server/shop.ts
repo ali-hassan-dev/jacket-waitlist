@@ -51,9 +51,9 @@ export async function read<T>(query: PromiseLike<{ data: unknown; error: { messa
   return data as T;
 }
 
-export const currentDrop = (db: SupabaseClient) =>
+export const currentDrop = (db: SupabaseClient, shop = "main") =>
   read<Drop | null>(
-    db.from("drops").select("*, units(unit_no)").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("drops").select("*, units(unit_no)").eq("shop", shop).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   );
 
 export async function shopState(db: SupabaseClient, drop: Drop | null): Promise<ShopState> {
@@ -96,17 +96,18 @@ export const FIFTY_PEOPLE = Array.from({ length: 50 }, (_, i) => {
 });
 
 /** Closes the old sale, waits until Stripe has shut every old payment page, and only then makes a new line. */
-export async function startOver({ db, stripe, siteUrl }: Deps, oldDropId: string | null) {
-  if (oldDropId) {
-    await call(db, "close_drop", { p_drop_id: oldDropId });
-    if ((await check(db, stripe, oldDropId, siteUrl)).failed > 0) return null;
+export async function startOver({ db, stripe, siteUrl }: Deps, shop = "main") {
+  const old = await currentDrop(db, shop);
+  if (old) {
+    await call(db, "close_drop", { p_drop_id: old.id });
+    if ((await check(db, stripe, old.id, siteUrl)).failed > 0) return null;
   }
   return call<string>(db, "start_drop", {
     p_name: "Waxed canvas jacket",
     p_price_cents: 12_000,
     p_currency: "usd",
     p_people: FIFTY_PEOPLE,
-    p_previous_drop_id: oldDropId,
+    p_shop: shop,
   });
 }
 

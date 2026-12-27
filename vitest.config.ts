@@ -6,8 +6,8 @@ import { defineConfig } from "vitest/config";
 const status = execSync("pnpm exec supabase status -o env", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 const local = Object.fromEntries([...status.matchAll(/^(\w+)="?(.*?)"?$/gm)].map((m) => [m[1], m[2]]));
 
-// Every run names its own sales, so it can clean up after itself and nothing else.
-process.env.TEST_DROP_NAME = `Test jacket ${Date.now()}`;
+// Every run has its own shops, so the local app never shows them and the run can clean up after itself.
+process.env.TEST_SHOP = `test ${Date.now()}`;
 process.env.DB_URL = local.DB_URL;
 
 export default defineConfig({
@@ -20,7 +20,7 @@ export default defineConfig({
       SUPABASE_SECRET_KEY: local.SECRET_KEY,
       SUPABASE_PUBLISHABLE_KEY: local.PUBLISHABLE_KEY,
       DB_URL: local.DB_URL,
-      TEST_DROP_NAME: process.env.TEST_DROP_NAME,
+      TEST_SHOP: process.env.TEST_SHOP,
     },
   },
 });
