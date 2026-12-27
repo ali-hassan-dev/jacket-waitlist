@@ -20,7 +20,7 @@ export async function api<T>(path: string, method: "GET" | "POST" = "GET", body?
 }
 
 /** Loads data again every few seconds. "clockGap" is how far this computer's clock is from the server's. */
-export function useLive<T extends { now: string }>(path: string, everyMs: number) {
+export function useLive<T extends { now: string }>(path: string, everyMs: number, isFinal?: (data: T) => boolean) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [clockGap, setClockGap] = useState(0);
@@ -34,7 +34,7 @@ export function useLive<T extends { now: string }>(path: string, everyMs: number
       setError(problem as ApiError);
     }
   }, [path]);
-  const stopped = error?.status === 401 || error?.status === 404;
+  const stopped = error?.status === 401 || error?.status === 404 || (data !== null && isFinal?.(data) === true);
   useEffect(() => {
     if (stopped) return;
     const first = setTimeout(() => void reload(), 0);

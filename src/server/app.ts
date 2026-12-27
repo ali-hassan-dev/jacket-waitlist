@@ -61,9 +61,9 @@ export function createApp<Env extends object>(makeDeps: (env: Env) => Deps) {
   // The private link. Looking at it changes nothing, because email apps open links by themselves.
   const findClaim = async ({ db }: Deps, token: string) => {
     if (!/^[0-9a-f]{64}$/.test(token)) return null;
-    type Row = Offer & { stripe_session_url: string; waitlist: { name: string }; drops: { name: string; price_cents: number; currency: string } };
+    type Row = Offer & { stripe_session_id: string; stripe_session_url: string; waitlist: { name: string }; drops: { name: string; price_cents: number; currency: string } };
     const offer = await read<Row | null>(
-      db.from("offers").select("status, hold_until, alert, stripe_session_url, waitlist(name), drops(name, price_cents, currency)").eq("token", token).maybeSingle(),
+      db.from("offers").select("status, hold_until, alert, stripe_session_id, stripe_session_url, waitlist(name), drops(name, price_cents, currency)").eq("token", token).maybeSingle(),
     );
     if (!offer) return null;
     const now = new Date();
@@ -78,7 +78,7 @@ export function createApp<Env extends object>(makeDeps: (env: Env) => Deps) {
       currency: offer.drops.currency,
       hold_until: offer.hold_until,
     };
-    return { view, payUrl: offer.stripe_session_url };
+    return { view, sessionId: offer.stripe_session_id, payUrl: offer.stripe_session_url };
   };
   app.get("/api/claim/:token", async (c) => {
     const claim = await findClaim(c.var.deps, c.req.param("token"));
@@ -88,6 +88,11 @@ export function createApp<Env extends object>(makeDeps: (env: Env) => Deps) {
     const claim = await findClaim(c.var.deps, c.req.param("token"));
     if (!claim) return c.json({ error: "We do not know this link." }, 404);
     if (claim.view.state !== "open") return c.json({ error: "This hold is not open any more." }, 409);
+    // They may have just paid on another device, and Stripe's message is still on its way to us.
+    const { db, stripe } = c.var.deps;
+    const session = await stripe.getSession(claim.sessionId);
+    if (session.status === "complete") await recordPayment(db, stripe, session);
+    if (session.status !== "open") return c.json({ error: "This payment page is already closed. This page updates by itself." }, 409);
     return c.json({ url: claim.payUrl });
   });
 
@@ -134,7 +139,7 @@ export function createApp<Env extends object>(makeDeps: (env: Env) => Deps) {
     const deliver = (body: string, signature: string) =>
       app.request("/api/stripe/webhook", { method: "POST", body, headers: { "stripe-signature": signature } }, c.env);
     const result = drop && (await replay(c.var.deps, drop.id, deliver));
-    if (!result) return c.json({ error: "No Stripe message has made a sale yet." }, 409);
+    if (!result) return c.json({ error: "No Stripe message about a sale has arrived yet." }, 409);
     return c.json({ message: `Received ${result.received} times, sold ${result.sold === 1 ? "once" : `${result.sold} times`}.` });
   });
   return app;

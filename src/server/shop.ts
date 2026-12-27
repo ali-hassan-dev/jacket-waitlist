@@ -83,7 +83,7 @@ export async function shopState(db: SupabaseClient, drop: Drop | null): Promise<
       sold: offers.filter((offer) => offer.status === "paid").length,
       charged: offers.filter((offer) => offer.charged_cents !== null).length,
       received: events.reduce((total, event) => total + event.times_received, 0),
-      used: events.filter((event) => event.outcome === "sold").length,
+      used: events.filter((event) => ["sold", "already_sold"].includes(event.outcome)).length,
     },
   };
 }
@@ -111,7 +111,7 @@ export async function startOver({ db, stripe, siteUrl }: Deps, shop = "main") {
   });
 }
 
-/** Signs the last message that made a sale in this drop again, and delivers it 20 more times at once. */
+/** Signs the last message about a sale in this drop again, and delivers it 20 more times at once. */
 export async function replay(
   { db, sdk, webhookSecret }: Deps,
   dropId: string,
@@ -122,7 +122,7 @@ export async function replay(
     db
       .from("stripe_events")
       .select("id, payload")
-      .eq("outcome", "sold")
+      .in("outcome", ["sold", "already_sold"]) // our own check may have recorded the sale before the message came
       .in("payload->data->object->>id", paid.map((offer) => offer.stripe_session_id))
       .order("received_at", { ascending: false })
       .limit(1)

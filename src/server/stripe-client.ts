@@ -26,6 +26,7 @@ export function sessionParams(request: LinkRequest, siteUrl: string): Stripe.Che
       },
     ],
     allowed_payment_method_types: ["card"], // cards answer at once, so money is never "on the way"
+    wallet_options: { link: { display: "never" } }, // and no box to save the card with Link
     adaptive_pricing: { enabled: false }, // charge exactly our price in our currency
     customer_email: request.email,
     metadata: { offer_id: request.offer_id },

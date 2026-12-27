@@ -53,7 +53,7 @@ export function ShopPage() {
       <section className="counts" aria-label="Counters">
         <p><strong>{counts.sold} of 3</strong> jackets sold</p>
         <p><strong>{counts.charged}</strong> {counts.charged === 1 ? "person" : "people"} charged</p>
-        <p><strong>{counts.received}</strong> Stripe messages received, <strong>{counts.used}</strong> made a sale</p>
+        <p><strong>{counts.received}</strong> Stripe messages received, <strong>{counts.used}</strong> counted as a payment</p>
         {button("replay", "replay", "Send Stripe's last message 20 more times", "Sending 20 messages")}
       </section>
 

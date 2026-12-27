@@ -1,14 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ClaimView } from "../server/app.ts";
 import { api, clock, money, useLive, useSecondsLeft } from "./api.ts";
 
+const isFinal = (view: ClaimView) => view.state === "paid" || view.state === "missed";
+
 export function ClaimPage({ token }: { token: string }) {
-  const { data, error, clockGap } = useLive<ClaimView>(`/api/claim/${token}`, 3000);
+  const { data, error, clockGap } = useLive<ClaimView>(`/api/claim/${token}`, 3000, isFinal);
   const secondsLeft = useSecondsLeft(data?.hold_until ?? null, clockGap);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
   // Stripe sends people back here with this mark. It only changes the words: the server decides if it is paid.
   const cameBack = new URLSearchParams(location.search).has("returned");
+
+  // The browser's Back button can bring this page back exactly as it was left, with the button still off.
+  useEffect(() => {
+    const comeBack = (event: PageTransitionEvent) => event.persisted && setPaying(false);
+    window.addEventListener("pageshow", comeBack);
+    return () => window.removeEventListener("pageshow", comeBack);
+  }, []);
 
   if (error?.status === 404) {
     return <Card title="We do not know this link">Check that you copied the whole link from your message.</Card>;
