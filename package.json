@@ -9,7 +9,7 @@
   },
   "scripts": {
     "db": "supabase start",
-    "env": "node scripts/setup-env.mjs",
+    "settings": "node scripts/setup-env.mjs",
     "dev": "vite",
     "build": "vite build",
     "deploy": "vite build && wrangler deploy",
