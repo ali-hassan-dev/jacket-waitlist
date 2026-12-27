@@ -23,6 +23,7 @@ The five lines from 19:41 to 20:11 were written at 20:12, with the times from gi
 | 2026-12-27 20:11 | Live: the minute check runs, a real Stripe message is accepted, a forged one is refused. The shop's view on the live site is not tried yet, because it needs Ali's login. |
 | 2026-12-27 20:15 | A fresh clone works from the README alone: 41 of 41 tests, types, lint, and real Stripe links. The build is done. Next: Ali's own checks and reading. |
 | 2026-12-27 21:17 | The hand checks, done by the AI in a browser on the local app with real Stripe test payments, 21:07 to 21:15. Details below. Not done on the live site: payments and the "20 more times" button. |
+| 2026-12-27 21:26 | Ali paid once on the live site at 21:22 and pressed "20 more times" three times. The live records show 1 sale and the message received 61 times. Stripe shows 7 payments today and 0 refunds. |
 
 ## Hand checks
 

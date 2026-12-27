@@ -44,7 +44,7 @@ jacket, even if the clock just hit 30:00. The next person may wait up to about a
 - **Also:** the same message 20 times at once, lost messages, Stripe down, a crash halfway, a wrong amount.
 
 Then with real Stripe in test mode: 3 people paid, 1 ran out of time and the next person got the link. Stripe's own
-records show 3 payments and 0 refunds.
+records show 3 payments and 0 refunds. On the live site, one paid jacket's message arrived 61 times and made one sale.
 
 ## What the AI got wrong
 
