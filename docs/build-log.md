@@ -13,3 +13,4 @@ All times are Pakistan time (UTC+5), taken from the `date` command when the line
 | 2026-12-27 19:15 | Gate 2 ok. Stage 2 starts. Waiting for: Stripe CLI login (not saved on this computer), STRIPE_SECRET_KEY, Wrangler login. Building the other parts meanwhile. |
 | 2026-12-27 19:18 | Stage 2 code done. 31 of 31 tests pass. Real Stripe is not tried yet, still waiting for the login and key. |
 | 2026-12-27 19:19 | Stage 3 pages written, not tried with real Stripe yet. Stage 4 attack review starts meanwhile. |
+| 2026-12-27 19:30 | 34 of 34 tests pass, CI is green, repo is public, cloud database created but empty. Pages checked in a browser with the fake Stripe. Blocked until Ali adds the Stripe test key and allows the Wrangler login: real Stripe session, deploy, webhook. The attack review is still running. |
