@@ -39,8 +39,8 @@ jacket, even if the clock just hit 30:00. The next person may wait up to about a
 
 - **The race:** 200 rounds, each with 9 people and 3 jackets, everybody paying around the moment their time ends.
   144 payments came within 5 ms of the shutdown. No 4th sale, no double charge, nobody charged without a jacket.
-- **The same race with the simple version,** where our own clock decides: 31 of 40 rounds charged too many people. This
-  shows the test can catch the bug.
+- **The same race with the simple version,** where our own clock decides: 31 of 40 rounds went wrong, with up to 8 people
+  charged for 3 jackets. This shows the test can catch the bug.
 - **Also:** the same message 20 times at once, lost messages, Stripe down, a crash halfway, a wrong amount.
 
 Then with real Stripe in test mode: 3 people paid, 1 ran out of time and the next person got the link. Stripe's own
