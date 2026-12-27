@@ -93,9 +93,9 @@ test("starting over: a closed drop hands out no more jackets, and its rows are k
   const stripe = new FakeStripe();
   const dropId = await openDrop(stripe);
   const next = { p_name: "Next", p_price_cents: 100, p_currency: "usd", p_people: [], p_previous_drop_id: dropId };
+  await call(db, "close_drop", { p_drop_id: dropId });
   await expect(call(db, "start_drop", next)).rejects.toThrow(/still has a live link/);
 
-  await call(db, "close_drop", { p_drop_id: dropId });
   await check(db, stripe, dropId);
   expect((await offersOf(dropId)).map((o) => [o.position, o.status])).toEqual([
     [1, "expired"],
@@ -106,4 +106,14 @@ test("starting over: a closed drop hands out no more jackets, and its rows are k
   const ids = await repeat(5, () => call<string>(db, "start_drop", next));
   expect(new Set(ids).size).toBe(1);
   await expect(call(db, "restock", { p_drop_id: dropId })).rejects.toThrow(/closed/);
+});
+
+test("after starting over, an old browser tab cannot bring 3 more jackets back in the old drop", async () => {
+  const oldDrop = await newDrop(5);
+  const next = { p_name: "Next", p_price_cents: 100, p_currency: "usd", p_people: [], p_previous_drop_id: oldDrop };
+  await expect(call(db, "start_drop", next)).rejects.toThrow(/close the old drop first/);
+  await call(db, "close_drop", { p_drop_id: oldDrop });
+  await call(db, "start_drop", next);
+  await expect(call(db, "restock", { p_drop_id: oldDrop })).rejects.toThrow(/closed/);
+  expect(await offersOf(oldDrop)).toEqual([]);
 });

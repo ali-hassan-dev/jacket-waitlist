@@ -53,7 +53,9 @@ declare
   v_drop_id uuid;
 begin
   if p_previous_drop_id is not null then
-    perform 1 from public.drops where id = p_previous_drop_id for update;
+    -- An old drop that is still open could bring back 3 more jackets of its own.
+    perform 1 from public.drops where id = p_previous_drop_id and closed_at is not null for update;
+    if not found then raise exception 'close the old drop first'; end if;
     -- Clicked twice: return the drop the first click made.
     select id into v_drop_id from public.drops where previous_drop_id = p_previous_drop_id;
     if found then return v_drop_id; end if;
