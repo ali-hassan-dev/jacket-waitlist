@@ -10,7 +10,8 @@
     "auto_expose_new_tables": false
   },
   "db": { "port": 55322, "shadow_port": 55320, "major_version": 17, "seed": { "enabled": false } },
-  "auth": { "enabled": false },
+  // Not used by the app, but the CLI prints the local API keys only when auth is running.
+  "auth": { "enabled": true },
   "realtime": { "enabled": false },
   "storage": { "enabled": false },
   "studio": { "enabled": false },
