@@ -250,10 +250,9 @@ test("sending the last message 20 more times goes through the real webhook and s
   const stripe = new FakeStripe();
   const dropId = await openDrop(stripe);
   const session = await pay(stripe, (await offerAt(dropId, 1)).stripe_session_id);
-  const since = new Date(Date.now() - 1000).toISOString();
   await send(deps(stripe), { ...completed(session), session });
-  const result = await replay(deps(stripe), since, (body, signature) => post(deps(stripe), body, signature));
-  expect(result).toMatchObject({ accepted: 20, sold: 1 });
+  const result = await replay(deps(stripe), dropId, (body, signature) => post(deps(stripe), body, signature));
+  expect(result).toEqual({ accepted: 20, received: 21, sold: 1 });
   expect((await offersOf(dropId)).filter((o) => o.status === "paid")).toHaveLength(1);
 });
 

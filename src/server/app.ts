@@ -134,7 +134,7 @@ export function createApp<Env extends object>(makeDeps: (env: Env) => Deps) {
     const drop = await currentDrop(c.var.deps.db);
     const deliver = (body: string, signature: string) =>
       app.request("/api/stripe/webhook", { method: "POST", body, headers: { "stripe-signature": signature } }, c.env);
-    const result = drop && (await replay(c.var.deps, drop.created_at, deliver));
+    const result = drop && (await replay(c.var.deps, drop.id, deliver));
     if (!result) return c.json({ error: "No Stripe message has made a sale yet." }, 409);
     return c.json({ message: `Received ${result.received} times, sold ${result.sold === 1 ? "once" : `${result.sold} times`}.` });
   });

@@ -22,7 +22,7 @@ export const repeat = <T>(times: number, run: (i: number) => Promise<T>) =>
 /** Every test gets its own drop and its own line, so tests can run side by side. */
 export const newDrop = (people = 50) =>
   call<string>(db, "start_drop", {
-    p_name: "Test jacket",
+    p_name: process.env.TEST_DROP_NAME,
     p_price_cents: PRICE,
     p_currency: "usd",
     p_people: Array.from({ length: people }, (_, i) => ({

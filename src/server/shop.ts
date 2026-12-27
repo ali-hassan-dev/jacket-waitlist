@@ -110,15 +110,22 @@ export async function startOver({ db, stripe, siteUrl }: Deps, oldDropId: string
   });
 }
 
-/** Signs the last message that made a sale again, and delivers it 20 more times at once. */
+/** Signs the last message that made a sale in this drop again, and delivers it 20 more times at once. */
 export async function replay(
   { db, sdk, webhookSecret }: Deps,
-  since: string,
+  dropId: string,
   deliver: (body: string, signature: string) => Response | Promise<Response>,
 ) {
-  const events = db.from("stripe_events");
+  const paid = await read<{ stripe_session_id: string }[]>(db.from("offers").select("stripe_session_id").eq("drop_id", dropId).eq("status", "paid"));
   const last = await read<{ id: string; payload: { data: { object: { id: string } } } } | null>(
-    events.select("id, payload").eq("outcome", "sold").gte("received_at", since).order("received_at", { ascending: false }).limit(1).maybeSingle(),
+    db
+      .from("stripe_events")
+      .select("id, payload")
+      .eq("outcome", "sold")
+      .in("payload->data->object->>id", paid.map((offer) => offer.stripe_session_id))
+      .order("received_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   );
   if (!last) return null;
   const body = JSON.stringify(last.payload);
