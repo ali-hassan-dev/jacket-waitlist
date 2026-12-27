@@ -14,3 +14,4 @@ All times are Pakistan time (UTC+5), taken from the `date` command when the line
 | 2026-12-27 19:18 | Stage 2 code done. 31 of 31 tests pass. Real Stripe is not tried yet, still waiting for the login and key. |
 | 2026-12-27 19:19 | Stage 3 pages written, not tried with real Stripe yet. Stage 4 attack review starts meanwhile. |
 | 2026-12-27 19:30 | 34 of 34 tests pass, CI is green, repo is public, cloud database created but empty. Pages checked in a browser with the fake Stripe. Blocked until Ali adds the Stripe test key and allows the Wrangler login: real Stripe session, deploy, webhook. The attack review is still running. |
+| 2026-12-27 19:37 | Stage 4: a fresh reviewer found 6 real problems, each with a failing test. Worker deployed, not set up yet. Fixing starts. |
