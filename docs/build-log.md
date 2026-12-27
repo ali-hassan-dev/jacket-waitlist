@@ -22,3 +22,18 @@ The five lines from 19:41 to 20:11 were written at 20:12, with the times from gi
 | 2026-12-27 20:10 | Whole flow with real Stripe in test mode, on the local app: 3 people paid, 1 hold ended without paying and the next person got the link. Stripe's records: 3 payments, 0 refunds. The last sale's message was cut off on purpose and the app still found the payment. |
 | 2026-12-27 20:11 | Live: the minute check runs, a real Stripe message is accepted, a forged one is refused. The shop's view on the live site is not tried yet, because it needs Ali's login. |
 | 2026-12-27 20:15 | A fresh clone works from the README alone: 41 of 41 tests, types, lint, and real Stripe links. The build is done. Next: Ali's own checks and reading. |
+| 2026-12-27 21:17 | The hand checks, done by the AI in a browser on the local app with real Stripe test payments, 21:07 to 21:15. Details below. Not done on the live site: payments and the "20 more times" button. |
+
+## Hand checks
+
+Done by the AI, because Ali asked for it. Same code as the live site, real Stripe in test mode.
+
+| Check | What happened |
+| --- | --- |
+| 1. Declined card, then a good card | Declined: nothing sold, nobody charged. Good card on the same page: one sale, one charge. Stripe's message got lost on a slow connection, so the page said "Confirming your payment" until the minute check found the payment. Nothing runs that check by itself locally, so it was started by hand. |
+| 2. The same link in two tabs, pay in both | One charge. Both tabs then said "The jacket is yours". |
+| 3. Card filled in, hold ended, then pay | Stripe refused. Person 3 was not charged, and person 4 got the link with a new 30 minutes. |
+| 4. Person 4 pays | 3 of 3 sold, 3 people charged. |
+| 5. Stripe's last message 20 more times | "Received 21 times, sold once." |
+| 6. Resend from the Stripe CLI | 4 resends, messages went from 23 to 27, still 3 sold. The lost message from check 1 was one of them. |
+| 7. Compare with Stripe | 6 successful payments today: 3 from the first run at 20:05 to 20:10 and 3 from these checks. No refunds, never two payments for one offer. |
