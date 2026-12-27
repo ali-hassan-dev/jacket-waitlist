@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import type { LinkRequest, StripeGateway } from "./stripe-gateway.ts";
+import { StripeRefused, type LinkRequest, type StripeGateway } from "./stripe-gateway.ts";
 
 /** Stripe shuts the payment page by itself after this long, in case our server is down. */
 const BACKSTOP_SECONDS = 40 * 60;
@@ -35,17 +35,29 @@ export function sessionParams(request: LinkRequest, siteUrl: string): Stripe.Che
   };
 }
 
+/** Tells "Stripe said no" apart from "Stripe did not answer". Only the first one needs a person. */
+async function orRefused<T>(answer: Promise<T>): Promise<T> {
+  try {
+    return await answer;
+  } catch (error) {
+    if (error instanceof Stripe.errors.StripeInvalidRequestError) throw new StripeRefused(error.message);
+    throw error;
+  }
+}
+
 export function stripeGateway(stripe: Stripe, siteUrl: string): StripeGateway {
   return {
     async createSession(request) {
-      const session = await stripe.checkout.sessions.create(sessionParams(request, siteUrl), {
-        idempotencyKey: `offer:${request.offer_id}:${request.attempt}`,
-      });
+      const session = await orRefused(
+        stripe.checkout.sessions.create(sessionParams(request, siteUrl), {
+          idempotencyKey: `offer:${request.offer_id}:${request.attempt}`,
+        }),
+      );
       if (!session.url) throw new Error(`session ${session.id} has no payment page`);
       return { id: session.id, url: session.url };
     },
     expireSession: (id) => stripe.checkout.sessions.expire(id),
-    getSession: (id) => stripe.checkout.sessions.retrieve(id),
+    getSession: (id) => orRefused(stripe.checkout.sessions.retrieve(id)),
     async refund(paymentIntentId) {
       try {
         await stripe.refunds.create({ payment_intent: paymentIntentId }, { idempotencyKey: `refund:${paymentIntentId}` });

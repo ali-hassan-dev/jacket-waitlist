@@ -7,7 +7,7 @@ const visitor = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUB
 });
 const TABLES = ["drops", "units", "waitlist", "offers", "stripe_events", "messages"];
 const SERVER_FUNCTIONS = [
-  "close_drop", "end_hold", "log_event", "record_payment", "release_offer", "restock",
+  "close_drop", "end_hold", "log_event", "raise_alert", "record_payment", "release_offer", "restock",
   "save_link", "start_drop", "take_due_offers", "take_link_requests",
 ];
 

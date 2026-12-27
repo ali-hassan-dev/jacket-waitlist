@@ -18,6 +18,7 @@ export interface Offer {
   status: "preparing" | "open" | "closing" | "paid" | "expired";
   hold_until: string | null;
   alert: string | null;
+  charged_cents: number | null;
   units: { unit_no: number };
   messages: { link: string; body: string; created_at: string } | null;
 }
@@ -63,7 +64,7 @@ export async function shopState(db: SupabaseClient, drop: Drop | null): Promise<
     read<(Omit<Person, "offer"> & { offers: Offer[] })[]>(
       db
         .from("waitlist")
-        .select("id, position, name, email, status, offers(id, status, hold_until, alert, units(unit_no), messages(link, body, created_at))")
+        .select("id, position, name, email, status, offers(id, status, hold_until, alert, charged_cents, units(unit_no), messages(link, body, created_at))")
         .eq("drop_id", drop.id)
         .order("position"),
     ),
@@ -80,8 +81,7 @@ export async function shopState(db: SupabaseClient, drop: Drop | null): Promise<
     people,
     counts: {
       sold: offers.filter((offer) => offer.status === "paid").length,
-      // An alert means Stripe took money that did not become a sale.
-      charged: offers.filter((offer) => offer.status === "paid" || offer.alert).length,
+      charged: offers.filter((offer) => offer.charged_cents !== null).length,
       received: events.reduce((total, event) => total + event.times_received, 0),
       used: events.filter((event) => event.outcome === "sold").length,
     },

@@ -133,7 +133,7 @@ begin
   v_now := clock_timestamp();
   update public.offers
   set status = 'open', stripe_session_id = p_session_id, stripe_session_url = p_session_url,
-      hold_until = v_now + interval '30 minutes'
+      hold_until = v_now + interval '30 minutes', alert = null
   where id = p_offer_id and status = 'preparing' and attempt = p_attempt
     -- Stripe shuts the page by itself 40 minutes after link_requested_at. The 30 minutes must fit in that.
     and v_now + interval '30 minutes' <= link_requested_at + interval '40 minutes';
@@ -206,6 +206,16 @@ begin
   return found;
 end $$;
 
+-- Stripe said no for good, so trying again every minute will not help. The jacket stays held, which is
+-- safe, and the shop sees why. "Start over" still works.
+create function public.raise_alert(p_offer_id uuid, p_alert text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.drops where id = (select drop_id from public.offers where id = p_offer_id) for update;
+  update public.offers set alert = p_alert
+  where id = p_offer_id and status in ('preparing', 'open', 'closing');
+end $$;
+
 -- The first half of "Start over": no new offers, and every live link goes to "closing" so the normal
 -- check asks Stripe to shut it. An offer still "preparing" has no link anybody could have seen.
 create function public.close_drop(p_drop_id uuid) returns void
@@ -256,17 +266,21 @@ begin
   elsif v_offer.status = 'expired' then
     -- Should be impossible, because the jacket only moves on after Stripe shut the page.
     v_outcome := 'refund';
-    update public.offers set alert = 'Paid after the hold expired. The server must refund this payment.'
+    update public.offers
+    set alert = 'Paid after the hold expired. The server must refund this payment.',
+        charged_cents = p_amount_total, charged_currency = p_currency
     where id = v_offer.id;
   elsif p_amount_total is distinct from v_drop.price_cents or lower(p_currency) is distinct from v_drop.currency then
     v_outcome := 'wrong_amount';
     update public.offers
-    set alert = format('Stripe charged %s %s, expected %s %s.', p_amount_total, p_currency, v_drop.price_cents, v_drop.currency)
+    set alert = format('Stripe charged %s %s, expected %s %s.', p_amount_total, p_currency, v_drop.price_cents, v_drop.currency),
+        charged_cents = p_amount_total, charged_currency = p_currency
     where id = v_offer.id;
   else
     v_outcome := 'sold';
     update public.offers
-    set status = 'paid', paid_at = clock_timestamp(), stripe_payment_intent_id = p_payment_intent_id
+    set status = 'paid', paid_at = clock_timestamp(), stripe_payment_intent_id = p_payment_intent_id,
+        charged_cents = p_amount_total, charged_currency = p_currency, alert = null
     where id = v_offer.id;
     update public.waitlist set status = 'purchased' where id = v_offer.waitlist_id;
   end if;
@@ -293,6 +307,7 @@ grant execute on function
   public.release_offer(uuid),
   public.end_hold(uuid),
   public.close_drop(uuid),
+  public.raise_alert(uuid, text),
   public.record_payment(text, text, text, text, bigint, text, text, text, jsonb),
   public.log_event(text, text, text)
 to service_role;

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { LinkRequest, Session, StripeGateway } from "./stripe-gateway.ts";
+import { StripeRefused, type LinkRequest, type Session, type StripeGateway } from "./stripe-gateway.ts";
 
 export interface StripeEvent {
   id: string;
@@ -58,7 +58,7 @@ async function endWithStripe(db: SupabaseClient, stripe: StripeGateway, offerId:
 /** Makes a payment link for every offer that has none yet. */
 export async function sendLinks(db: SupabaseClient, stripe: StripeGateway, dropId: string | null, siteUrl = "http://localhost") {
   const requests = await call<LinkRequest[]>(db, "take_link_requests", { p_drop_id: dropId });
-  return runAll(requests, async (request) => {
+  return runAll(db, requests, async (request) => {
     const session = await stripe.createSession(request);
     await call(db, "save_link", {
       p_offer_id: request.offer_id,
@@ -75,26 +75,36 @@ export async function sendLinks(db: SupabaseClient, stripe: StripeGateway, dropI
  * arrived. Then it ends the holds that are due, and sends links to the next people.
  */
 export async function check(db: SupabaseClient, stripe: StripeGateway, dropId: string | null = null, siteUrl?: string) {
-  let query = db.from("offers").select("id, stripe_session_id").eq("status", "open").is("alert", null);
+  let query = db.from("offers").select("offer_id:id, stripe_session_id").eq("status", "open").is("alert", null);
   if (dropId) query = query.eq("drop_id", dropId);
   const { data: open, error } = await query;
   if (error) throw new Error(`open offers: ${error.message}`);
-  const notChecked = await runAll(open as { id: string; stripe_session_id: string }[], async (offer) => {
+  const notChecked = await runAll(db, open as { offer_id: string; stripe_session_id: string }[], async (offer) => {
     const session = await stripe.getSession(offer.stripe_session_id);
     if (session.status === "complete") await recordPayment(db, stripe, session);
-    if (session.status === "expired") await call(db, "end_hold", { p_offer_id: offer.id });
+    if (session.status === "expired") await call(db, "end_hold", { p_offer_id: offer.offer_id });
   });
 
   const due = await call<{ offer_id: string; stripe_session_id: string }[]>(db, "take_due_offers", { p_drop_id: dropId });
-  const notEnded = await runAll(due, (offer) => endWithStripe(db, stripe, offer.offer_id, offer.stripe_session_id));
+  const notEnded = await runAll(db, due, (offer) => endWithStripe(db, stripe, offer.offer_id, offer.stripe_session_id));
   const notSent = await sendLinks(db, stripe, dropId, siteUrl);
   return { failed: notChecked + notEnded + notSent };
 }
 
-/** Runs all jobs. One failing job never stops the others: it is logged and tried again next minute. */
-async function runAll<T>(items: T[], run: (item: T) => Promise<void>) {
-  const results = await Promise.allSettled(items.map(run));
-  const failures = results.filter((result) => result.status === "rejected");
-  for (const failure of failures) console.error("Will try again next minute:", String(failure.reason));
-  return failures.length;
+/** Runs one job per offer. A failing job never stops the others, and is tried again next minute. */
+async function runAll<T extends { offer_id: string }>(db: SupabaseClient, offers: T[], run: (offer: T) => Promise<void>) {
+  const failed = await Promise.all(
+    offers.map(async (offer) => {
+      try {
+        await run(offer);
+        return 0;
+      } catch (error) {
+        console.error(`Offer ${offer.offer_id}: ${String(error)}`);
+        if (!(error instanceof StripeRefused)) return 1;
+        await call(db, "raise_alert", { p_offer_id: offer.offer_id, p_alert: `Stripe said no: ${error.message}` });
+        return 0;
+      }
+    }),
+  );
+  return failed.reduce<number>((total, one) => total + one, 0);
 }

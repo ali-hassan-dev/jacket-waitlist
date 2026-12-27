@@ -29,7 +29,7 @@ create table public.waitlist (
   drop_id uuid not null references public.drops (id),
   position integer not null check (position > 0),
   name text not null,
-  email text not null,
+  email text not null check (email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'),
   status text not null default 'waiting' check (status in ('waiting', 'offered', 'purchased', 'missed')),
   unique (drop_id, position),
   unique (drop_id, id)
@@ -51,6 +51,8 @@ create table public.offers (
   stripe_session_url text,
   stripe_payment_intent_id text unique,
   paid_at timestamptz,
+  charged_cents bigint, -- what Stripe really charged, also when it did not become a sale
+  charged_currency text,
   alert text, -- set when a person has to look at this payment
   created_at timestamptz not null default clock_timestamp(),
   -- The jacket and the person must belong to the same drop as the offer.

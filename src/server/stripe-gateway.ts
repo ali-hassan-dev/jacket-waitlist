@@ -18,6 +18,9 @@ export interface LinkRequest {
   email: string;
 }
 
+/** Stripe understood us and said no. Asking the same thing again will not help. */
+export class StripeRefused extends Error {}
+
 /** Everything we ask Stripe to do. The tests use a fake with the same four calls. */
 export interface StripeGateway {
   createSession(request: LinkRequest): Promise<{ id: string; url: string }>;

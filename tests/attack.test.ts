@@ -1,11 +1,10 @@
 // Written by a reviewer who tried to break the app. Every test here fails because of a real problem.
-import Stripe from "stripe";
 import { expect, test, vi } from "vitest";
 import { createApp, type Deps } from "../src/server/app.ts";
 import { call, check } from "../src/server/settle.ts";
 import { replay, startOver } from "../src/server/shop.ts";
 import { createStripe } from "../src/server/stripe-client.ts";
-import type { LinkRequest, Session } from "../src/server/stripe-gateway.ts";
+import { StripeRefused, type LinkRequest, type Session } from "../src/server/stripe-gateway.ts";
 import { FakeStripe } from "./fake-stripe.ts";
 import { completed, db, newDrop, newShop, offerAt, offersOf, openDrop, repeat, shopOf, sql } from "./helpers.ts";
 
@@ -65,29 +64,30 @@ test("B. Stripe does not know a session any more: the shop gets a way out", asyn
     .not.toEqual({ canStartOver: false, alerts: 0 });
 });
 
-// Stripe answers 400 "Invalid email address" every time. The code cannot tell this from "Stripe is down".
-test("C. one mistyped email in the line: its jacket still reaches the next person, or the shop is told", async () => {
-  class ChecksEmails extends FakeStripe {
+// Stripe answers 400 every time, for example because it does not like the email address.
+test("C. Stripe refuses to make a link for one person: the shop is told, and the others get theirs", async () => {
+  class Picky extends FakeStripe {
     override async createSession(request: LinkRequest) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(request.email)) {
-        throw new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error", message: `Invalid email address: ${request.email}` });
-      }
+      if (request.email === "person1@example.com") throw new StripeRefused("Invalid email address: person1@example.com");
       return super.createSession(request);
     }
   }
-  const stripe = new ChecksEmails();
-  const dropId = await call<string>(db, "start_drop", {
-    p_shop: newShop(), p_name: "Test jacket", p_price_cents: 12_000, p_currency: "usd",
-    p_people: ["maya.haddad@", "omar@example.com", "lena@example.com", "tariq@example.com"].map((email, i) => ({ name: `Person ${i + 1}`, email })),
-  });
-  await call(db, "restock", { p_drop_id: dropId });
-  for (let hour = 0; hour < 12; hour++) {
-    await check(db, stripe, dropId);
-    await sql("update offers set link_requested_at = link_requested_at - interval '1 hour' where drop_id = $1 and status = 'preparing'", [dropId]);
-  }
-  const offers = await offersOf(dropId);
-  const moved = offers.some((offer) => offer.position === 4);
-  expect(moved || offers[0]!.alert !== null, `after 12 hours jacket 1 is still "${offers[0]!.status}" for person 1, with no alert`).toBe(true);
+  const stripe = new Picky();
+  const dropId = await openDrop(stripe);
+  expect((await offersOf(dropId)).map((o) => [o.position, o.status, o.alert])).toEqual([
+    [1, "preparing", "Stripe said no: Invalid email address: person1@example.com"],
+    [2, "open", null],
+    [3, "open", null],
+  ]);
+  expect(await startOver(deps(stripe), await shopOf(dropId))).not.toBeNull();
+});
+
+test("C. a list with a mistyped email is refused at the start, before anybody has a place in line", async () => {
+  const shop = newShop();
+  const people = [{ name: "Maya", email: "maya.haddad@" }];
+  const start = call(db, "start_drop", { p_shop: shop, p_name: "Test jacket", p_price_cents: 12_000, p_currency: "usd", p_people: people });
+  await expect(start).rejects.toThrow(/waitlist_email_check/);
+  expect(await sql("select 1 from drops where shop = $1", [shop])).toEqual([]);
 });
 
 // The minute check (or a button in the shop's view, which runs the same check) sees the payment before Stripe's message arrives.

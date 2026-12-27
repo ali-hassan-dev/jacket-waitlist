@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { LinkRequest, Session, StripeGateway } from "../src/server/stripe-gateway.ts";
+import { StripeRefused, type LinkRequest, type Session, type StripeGateway } from "../src/server/stripe-gateway.ts";
 
 export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -77,7 +77,7 @@ export class FakeStripe implements StripeGateway {
 
   private find(id: string) {
     const session = this.sessions.get(id);
-    if (!session) throw new Error(`Stripe: no such session ${id}`);
+    if (!session) throw new StripeRefused(`No such checkout.session: ${id}`);
     return session;
   }
 
