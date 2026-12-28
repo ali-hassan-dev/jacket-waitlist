@@ -99,8 +99,8 @@ export function createApp<Env extends object>(makeDeps: (env: Env) => Deps) {
   // The shop's view. The cookie is signed with the password, so changing the password logs everybody out.
   app.post("/api/login", async (c) => {
     const { adminPassword, siteUrl } = c.var.deps;
-    const { password } = await c.req.json<{ password?: unknown }>();
-    if (password !== adminPassword) return c.json({ error: "That password is not right." }, 401);
+    const body = await c.req.json<{ password?: unknown } | null>().catch(() => null); // anybody can send rubbish here
+    if (body?.password !== adminPassword) return c.json({ error: "That password is not right." }, 401);
     await setSignedCookie(c, "shop", "yes", adminPassword, {
       path: "/", httpOnly: true, sameSite: "Strict", secure: siteUrl.startsWith("https:"), maxAge: 12 * 60 * 60,
     });
@@ -124,7 +124,9 @@ export function createApp<Env extends object>(makeDeps: (env: Env) => Deps) {
   app.post("/api/admin/end-hold/:offerId", async (c) => {
     const { db, stripe, siteUrl } = c.var.deps;
     const drop = await currentDrop(db);
-    if (!drop || !(await call<boolean>(db, "end_hold", { p_offer_id: c.req.param("offerId") }))) {
+    const offerId = c.req.param("offerId");
+    const isId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(offerId);
+    if (!drop || !isId || !(await call<boolean>(db, "end_hold", { p_offer_id: offerId }))) {
       return c.json({ error: "This hold is already over." }, 409);
     }
     const { failed } = await check(db, stripe, drop.id, siteUrl);

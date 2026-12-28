@@ -47,6 +47,9 @@ export function useLive<T extends { now: string }>(path: string, everyMs: number
   return { data, error, clockGap, reload };
 }
 
+/** Whole seconds left, rounded down, so the page never promises more time than there is (not 30:01). */
+export const secondsLeft = (until: string, serverNow: number) => Math.max(0, Math.floor((Date.parse(until) - serverNow) / 1000));
+
 /** Seconds left on a hold, by the server's clock. */
 export function useSecondsLeft(until: string | null, clockGap: number) {
   const [now, setNow] = useState(() => Date.now());
@@ -54,7 +57,7 @@ export function useSecondsLeft(until: string | null, clockGap: number) {
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
   }, []);
-  return until ? Math.max(0, Math.ceil((Date.parse(until) - now - clockGap) / 1000)) : 0;
+  return until ? secondsLeft(until, now + clockGap) : 0;
 }
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
