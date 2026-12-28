@@ -109,3 +109,19 @@ test for each one (commit `e4033ed`). It could not sell a 4th jacket or charge t
 - **How it was caught:** opening a real test payment page instead of trusting the setting.
 - **Fix:** Link is turned off. Commit `b6cfb4d`. An Apple Pay button can still show. It pays with a card, and it can
   only be turned off in the Stripe dashboard.
+
+## 13. A broken login request looked like our own crash
+
+- **What I wrote:** a login that trusted the request to be well formed. An empty or broken one got a 500, which means
+  "the server failed", instead of a plain refusal. The shop's "End this hold now" did the same with a made-up id.
+- **With real money:** nothing. Nobody got in and nothing changed, but false alarms hide real ones.
+- **How it was caught:** sending rubbish to the live login on 28 December, then a test that failed first.
+- **Fix:** both now refuse with a 4xx answer. Commit `133c565`.
+
+## 14. The countdown could start at 30:01
+
+- **What I wrote:** a countdown that rounds up. When the database's clock was a few milliseconds ahead, the page showed one
+  second more than the rule allows.
+- **With real money:** nothing, Stripe decides and not the page. But a page should never promise time that is not there.
+- **How it was caught:** looking at the shop's view in a browser.
+- **Fix:** it rounds down. Commit `133c565`.

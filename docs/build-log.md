@@ -24,6 +24,7 @@ The five lines from 19:41 to 20:11 were written at 20:12, with the times from gi
 | 2026-12-27 20:15 | A fresh clone works from the README alone: 41 of 41 tests, types, lint, and real Stripe links. The build is done. Next: Ali's own checks and reading. |
 | 2026-12-27 21:17 | The hand checks, done by the AI in a browser on the local app with real Stripe test payments, 21:07 to 21:15. Details below. Not done on the live site: payments and the "20 more times" button. |
 | 2026-12-27 21:26 | Ali paid once on the live site at 21:22 and pressed "20 more times" three times. The live records show 1 sale and the message received 61 times. Stripe shows 7 payments today and 0 refunds. |
+| 2026-12-28 10:03 | The next morning: QA, security, performance and edge case tests, done by the AI on the local app. Two small mistakes found and fixed (13 and 14 in the mistakes log), 11 tests added, 52 of 52 pass. Details at the end. |
 
 ## Hand checks
 
@@ -38,3 +39,19 @@ Done by the AI, because Ali asked for it. Same code as the live site, real Strip
 | 5. Stripe's last message 20 more times | "Received 21 times, sold once." |
 | 6. Resend from the Stripe CLI | 4 resends, messages went from 23 to 27, still 3 sold. The lost message from check 1 was one of them. |
 | 7. Compare with Stripe | 6 successful payments today: 3 from the first run at 20:05 to 20:10 and 3 from these checks. No refunds, never two payments for one offer. |
+
+## Tests on 28 December
+
+Done by the AI on the local app, 09:49 to 10:03. The live site was only read, never loaded with traffic.
+
+| What | Result |
+| --- | --- |
+| Security: a stranger with the live database's public keys | All 6 tables and all 4 functions tried were refused. |
+| Security: secrets, libraries | No secret in the full git history. No known holes in the libraries. |
+| Security: forged, changed and 10 minute old Stripe messages | All refused with 400. |
+| Security: 100 wrong passwords | All refused, but nothing slows a guesser down. The live password is 24 random characters. |
+| Speed: 200 people on the private link at once, local | 853 answers a second, 95% under 472 ms, no errors. |
+| Speed: the same Stripe message 500 times at once, local | 500 accepted, 1 jacket sold. |
+| Speed: the live site, 30 reads | No errors, middle answer 280 ms from Pakistan. Computing time 1 to 5 ms in the 11 requests we could watch (the free plan allows 10). |
+| Real Stripe: the hold ends while the bank's confirmation window is open | The buyer approved too late. Stripe cancelled the payment, $0 taken, and the next person kept the jacket. |
+| Real Stripe: a normal payment with the bank's confirmation | One charge, one sale, found by the minute check. |

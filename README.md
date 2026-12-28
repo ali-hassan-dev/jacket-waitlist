@@ -35,7 +35,7 @@ jacket, even if the clock just hit 30:00. The next person may wait up to about a
 
 ## How it was tested
 
-41 automatic tests against a real Postgres. The numbers are from [this CI run](https://github.com/ali-hassan-dev/jacket-waitlist/actions/runs/52126964776):
+52 automatic tests against a real Postgres. The race numbers are from [this CI run](https://github.com/ali-hassan-dev/jacket-waitlist/actions/runs/52126964776):
 
 - **The race:** 200 rounds, each with 9 people and 3 jackets, everybody paying around the moment their time ends.
   144 payments came within 5 ms of the shutdown. No 4th sale, no double charge, nobody charged without a jacket.
@@ -45,10 +45,11 @@ jacket, even if the clock just hit 30:00. The next person may wait up to about a
 
 Then with real Stripe in test mode: 3 people paid, 1 ran out of time and the next person got the link. Stripe's own
 records show 3 payments and 0 refunds. On the live site, one paid jacket's message arrived 61 times and made one sale.
+We also ended a hold while the bank's confirmation window was open: Stripe cancelled the payment and took nothing.
 
 ## What the AI got wrong
 
-12 real mistakes, all in [the log](docs/ai-mistakes.md). The worst ones:
+14 real mistakes, all in [the log](docs/ai-mistakes.md). The worst ones:
 
 - **Up to 6 jackets on sale, twice.** An old browser tab could reopen a finished sale ([e82e5b2](https://github.com/ali-hassan-dev/jacket-waitlist/commit/e82e5b2)), and two slow
   first clicks on "Start over" could open two sales ([0a02296](https://github.com/ali-hassan-dev/jacket-waitlist/commit/0a02296)). Now the database allows one open sale.
@@ -82,6 +83,8 @@ calls the every-minute check by itself. The buttons run it, or open `http://loca
 - **Real email.** The shop's view shows the messages we would send.
 - **Stripe Connect.** All money goes to one test account.
 - **More than one item per person.**
+- **A limit on password guesses.** The password is long and random instead.
+- **Very long lines.** The rules hold for any length, but the shop's view shows the first 1,000 people.
 
 Where to look: the rules are in [`supabase/migrations`](supabase/migrations), the talk with Stripe in
 [`src/server/settle.ts`](src/server/settle.ts), the routes in [`src/server/app.ts`](src/server/app.ts), and the
